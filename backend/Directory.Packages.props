@@ -32,7 +32,15 @@
   <!-- Security -->
   <ItemGroup>
     <PackageVersion Include="BCrypt.Net-Next" Version="4.2.0" />
-    <PackageVersion Include="System.IdentityModel.Tokens.Jwt" Version="8.19.2" />
+    <PackageVersion Include="System.IdentityModel.Tokens.Jwt" Version="8.23.0" />
+    <!--
+      Transitive pin (no project references it directly). JwtBearer brings
+      Protocols.OpenIdConnect at the IdentityModel version it was built with;
+      Microsoft recommends one version for every Microsoft.IdentityModel.* and
+      System.IdentityModel.* package. Keep this equal to the Jwt version above;
+      remove it once JwtBearer depends on that version itself.
+    -->
+    <PackageVersion Include="Microsoft.IdentityModel.Protocols.OpenIdConnect" Version="8.23.0" />
   </ItemGroup>
 
   <!-- Tests -->
