@@ -1,4 +1,6 @@
 using System.ComponentModel.DataAnnotations;
+using SoundRevival.Dto.Constants;
+using SoundRevival.Dto.Validation;
 
 namespace SoundRevival.Dto.Auth;
 
@@ -9,8 +11,11 @@ public class RegisterRequestDto
     [EmailAddress]
     public string Email { get; set; } = string.Empty;
 
+    // The upper bound is in UTF-8 bytes, not characters (BCrypt limit, see PasswordRules).
+    // No [StringLength] maximum: it would only duplicate the error for long ASCII input.
     [Required]
-    [StringLength(128, MinimumLength = 8)]
+    [MinLength(PasswordRules.MinLength)]
+    [MaxUtf8Bytes(PasswordRules.MaxBytes)]
     public string Password { get; set; } = string.Empty;
 
     [Required]

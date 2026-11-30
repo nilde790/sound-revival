@@ -90,7 +90,7 @@ business-rule checks (allowed lists, ownership) stay in the services.
 | Field | Rule |
 |---|---|
 | `email` | required, valid email format, max 255 chars; compared case-insensitively (stored normalized) |
-| `password` | required, 8–128 chars |
+| `password` | required, at least 8 chars, at most 72 bytes in UTF-8 (BCrypt reads only the first 72 bytes; an accented letter takes 2 bytes, an emoji 4); at login only presence and the upper bound |
 | `displayName` | required, 1–100 chars after trimming |
 | `title` | required, 1–150 chars after trimming |
 | `description` | required, 1–5,000 chars |

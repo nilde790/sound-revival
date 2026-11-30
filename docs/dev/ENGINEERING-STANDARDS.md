@@ -91,6 +91,9 @@ cross-field rules; data-dependent rules in the service
   value of its type: it returns valid/invalid. Avoid arithmetic that can 
   overflow (prefer `Math.Round(x, n) == x` to `x * 10^n % 1`); its unit 
   tests include the type's extremes (`MinValue`, `MaxValue`) and `null`. 
+  `null` is valid (that is `[Required]`'s job); a value of the wrong type 
+  is invalid (fail closed: a misplaced attribute shows up as a `400` in 
+  the first test instead of silently skipping the check). 
   *Why*: model validation runs every attribute of a property, so an 
   exception on user input becomes a 500 instead of a 400 
   (`MaxDecimalPlacesAttribute` overflowed on `decimal.MaxValue`).

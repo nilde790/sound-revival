@@ -81,7 +81,7 @@ public class RegisterRequestDtoTests
 
     [Theory]
     [InlineData(8)]
-    [InlineData(128)]
+    [InlineData(72)]
     public void Validate_PasswordLengthAtBoundary_ReturnsNoErrors(int length)
     {
         var request = CreateValidRequest();
@@ -94,11 +94,34 @@ public class RegisterRequestDtoTests
 
     [Theory]
     [InlineData(7)]
-    [InlineData(129)]
+    [InlineData(73)]
     public void Validate_PasswordLengthOutOfRange_ReturnsErrorOnPassword(int length)
     {
         var request = CreateValidRequest();
         request.Password = new string('a', length);
+
+        var results = ValidationHelper.Validate(request);
+
+        var error = Assert.Single(results);
+        Assert.Contains(nameof(RegisterRequestDto.Password), error.MemberNames);
+    }
+
+    [Fact]
+    public void Validate_PasswordMultiByteAtMaxBytes_ReturnsNoErrors()
+    {
+        var request = CreateValidRequest();
+        request.Password = string.Concat(Enumerable.Repeat("é", 36)); // 36 chars, 72 bytes
+
+        var results = ValidationHelper.Validate(request);
+
+        Assert.Empty(results);
+    }
+
+    [Fact]
+    public void Validate_PasswordMultiByteOverMaxBytes_ReturnsErrorOnPassword()
+    {
+        var request = CreateValidRequest();
+        request.Password = string.Concat(Enumerable.Repeat("é", 37)); // 37 chars, 74 bytes
 
         var results = ValidationHelper.Validate(request);
 

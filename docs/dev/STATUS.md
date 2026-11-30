@@ -17,7 +17,18 @@ with AI guidance and review. Repo: `github.com/nilde790/sound-revival`.
 **Phase 2 — Delivery pipeline** (🚧 item 4 of 8 done) · on
 `feature/auth-hardening`, based on `main` at `4be3790`.
 
-### Resume here — auth hardening, starting with C16
+### Resume here — auth hardening: C16 step 2 (hasher guard)
+
+Design agreed on 2026-11-30 (`feature/auth-hardening`, uncommitted work 
+from step 1 on):
+
+| Step | State |
+|---|---|
+| 0 · branch from `4be3790`; pending docs committed first | ✅ `bd032d7` |
+| 1 · C16a: `PasswordRules` (`MinLength` 8, `MaxBytes` 72) in `Dto/Constants`; new `MaxUtf8BytesAttribute` (`sealed`, default message with field name and limit, `null` valid, wrong type invalid, constructor rejects ≤ 0); `RegisterRequestDto.Password`: `[MinLength(8)]` + `[MaxUtf8Bytes(72)]` (no `[StringLength]` maximum: it would duplicate the error for long ASCII input); `MaxDecimalPlacesAttribute` aligned (`sealed`, wrong type invalid); VAL-9 extended; 07-API-Design updated; 240 tests, build 0 warnings, format clean | ✅ uncommitted |
+| 2 · C16b: guard in `BCryptPasswordHasher` (`VerifyPassword` → `false` over 72 bytes, so a correct password plus any suffix no longer logs in; `HashPassword` throws, the DTO should have stopped it) using `PasswordRules.MaxBytes`; tests; SEC-3 deviation removed, C16 closed | ⬜ |
+| 3 · C8: dummy BCrypt hash computed once in the (singleton) hasher, same work factor, exposed by an explicit `IPasswordHasher` method called by `LoginAsync` when the email is unknown; tests verify the call; SEC-6 notes that registration still reveals registered emails (accepted, mitigated by rate limiting C5) | ⬜ |
+| 4 · docs, final check, PR | ⬜ |
 
 Item 4 (GitHub Actions CI) is merged: 
 [PR #9](https://github.com/nilde790/sound-revival/pull/9) (merge commit 
@@ -29,8 +40,7 @@ now on `main` changes only through a PR with `build-and-test` green
 
 1. **Review the bots** (no branch). ✅ PRs #14 and #13 are merged.
    Local `main` was fast-forwarded to `origin/main` at `4be3790`.
-   The developer approved opening `feature/auth-hardening`; C16 is
-   the next step, beginning with the UTF-8 limit and placement decision.
+   `feature/auth-hardening` opened; progress in the table above.
    - [PR #14](https://github.com/nilde790/sound-revival/pull/14)
      `Microsoft.Extensions.TimeProvider.Testing` 10.11.1 → 11.0.1
      (major, test-only), merged on 2026-11-28 (`ab6a7a7`). CI passed
@@ -444,7 +454,7 @@ being touched. Remove a row when fixed.
 | S1 🟠 | Schema changes pending: column limits, normalized email (include a data update `lower(trim(email))`, after checking for collisions, so accounts stored before normalization can still log in), `Brand` column (05-Database.md) | entities, migrations | DATA-5 |
 | C13 🟡 | The JWT payload carries the role under the long `ClaimTypes.Role` URI, not `role`: ASP.NET reads it, but the React frontend would have to decode that key (phase 3, e.g. `JsonWebTokenHandler` + `SecurityTokenDescriptor`, and check `RoleClaimType`) | `JwtTokenService` | — |
 | C15 🟡 | Enum-like input normalized inconsistently: `status` in the PATCH body is trimmed (`" sold "` accepted), while query filters must match exactly. One rule for body and query (phase 3 housekeeping) | `ListingService` | VAL-3 |
-| C16 🟡 | BCrypt hashes only the first 72 bytes, but `RegisterRequestDto` allows 128 characters (more bytes in UTF-8): two long passwords sharing the first 72 bytes are equivalent, silently. Options: lower `[StringLength]` to 72 *and* reject passwords over 72 UTF-8 bytes (a custom attribute, VAL-9), or check the byte length in `BCryptPasswordHasher`; mirror the limit in 07-API-Design | `RegisterRequestDto`, `BCryptPasswordHasher` | SEC-3 |
+| C16 🟡 | BCrypt hashes only the first 72 bytes: two passwords sharing the first 72 bytes are equivalent, silently. Registration fixed (step 1 in §1: `[MaxUtf8Bytes(72)]`); still open: login accepts a correct password followed by any suffix, until the hasher guard (step 2) | `RegisterRequestDto`, `BCryptPasswordHasher` | SEC-3 |
 | C8 🟡 | Unknown-email login skips the password verification (`IPasswordHasher.VerifyPassword`): timing reveals registered emails | `AuthService.LoginAsync` | SEC-6 |
 | C9 🟡 | No CORS policy | `Program.cs` | SEC-8 |
 | C10 🟡 | `UseHttpsRedirection` with an HTTP-only launch profile | `Program.cs` | CFG-2 |
@@ -501,7 +511,7 @@ explains, gives hints on other examples and reviews each file against the
 standards.
 
 ---
-*Last updated: 2026-11-29 — Local `main` fast-forwarded to `4be3790`
-and `feature/auth-hardening` opened with the local documentation edits.
-Next: agree on the C16 password validation design, then C8, followed by
-phase 2 item 5 (integration tests).*
+*Last updated: 2026-12-01 — `feature/auth-hardening`: C16 design agreed, 
+step 1 (registration limited to 72 UTF-8 bytes) done and uncommitted, 
+240 tests; Dependabot lock-file repair documented in 06-Architecture. 
+Next: C16 step 2 (hasher guard), then C8, then phase 2 item 5 (§1).*

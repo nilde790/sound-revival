@@ -233,6 +233,20 @@ Image storage).
   NuGet, GitHub Actions, .NET SDK; weekly, minor/patch grouped, majors 
   tied to the .NET version ignored) plus Dependabot alerts and security 
   updates; CodeQL default setup; secret scanning with push protection
+- Dependabot NuGet PRs and lock files: Dependabot updates the lock file 
+  of the project that references the package, but not the lock files of 
+  projects that get it through a `ProjectReference` (`CentralTransitive`; 
+  [dependabot-core#13950](https://github.com/dependabot/dependabot-core/issues/13950)). 
+  The locked restore then fails the PR with `NU1004`. Repair: check out 
+  the PR branch (a separate `git worktree` keeps local work out of it), 
+  merge `origin/main` if the branch is behind, run 
+  `dotnet restore SoundRevival.slnx --force-evaluate` from `backend/`, 
+  check that every package of a family (e.g. `Microsoft.IdentityModel.*`) 
+  resolves to one version (pin the transitive ones if not, STYLE-6), run 
+  the locked restore, build and tests, then push to the PR branch. 
+  Dependabot stops rebasing a PR once someone else has pushed to it. 
+  CodeQL does not run on Dependabot's own pushes, so its check shows 
+  `neutral` ("configuration not found") on untouched Dependabot PRs
 - Ruleset `Protect main`: changes only through a pull request with the 
   `build-and-test` check green, merge commits only, no force push or 
   deletion, no bypass. Renaming the job breaks the required check
