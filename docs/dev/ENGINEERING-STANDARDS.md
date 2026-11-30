@@ -166,8 +166,10 @@ See [`../05-Database.md`](../05-Database.md).
   the claims (`ClaimTypes.NameIdentifier`), never from the client.
 - **SEC-3 (MUST)** Passwords only hashed with BCrypt, through 
   `IPasswordHasher` (never the library in Core); passwords and hashes 
-  never logged or returned. BCrypt reads only the first 72 bytes: input 
-  limits must not allow longer passwords (open deviation: C16).
+  never logged or returned. BCrypt reads only the first 72 bytes: the 
+  API rejects longer passwords at registration (`PasswordRules.MaxBytes`, 
+  never above `BCryptPasswordHasher.MaxPasswordBytes`), and the hasher 
+  refuses to hash them and never verifies them.
 - **SEC-4 (MUST)** No secrets in git: local gitignored settings or 
   `dotnet user-secrets`; environment variables when deployed.
 - **SEC-5 (SHOULD)** Rate limit login/register (`AddRateLimiter`) (C5).

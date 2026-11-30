@@ -1,3 +1,4 @@
+using SoundRevival.Dto.Constants;
 using SoundRevival.Infrastructure.Services;
 
 namespace SoundRevival.UnitTests.Services;
@@ -37,5 +38,48 @@ public class BCryptPasswordHasherTests
         // Different hashes (random salt), yet both verify: the salt is stored inside the hash.
         Assert.True(hasher.VerifyPassword("secret", hash1));
         Assert.True(hasher.VerifyPassword("secret", hash2));
+    }
+
+    // ---------- 72-byte limit (C16) ----------
+
+    private static readonly string PasswordAtMaxBytes = string.Concat(Enumerable.Repeat("é", 36)); // 72 bytes
+
+    [Fact]
+    public void VerifyPassword_PasswordAtMaxBytes_ReturnsTrue()
+    {
+        var hasher = new BCryptPasswordHasher();
+        var hash = hasher.HashPassword(PasswordAtMaxBytes);
+
+        var result = hasher.VerifyPassword(PasswordAtMaxBytes, hash);
+
+        Assert.True(result);
+    }
+
+    [Fact]
+    public void VerifyPassword_CorrectPasswordPlusSuffix_ReturnsFalse()
+    {
+        var hasher = new BCryptPasswordHasher();
+        var hash = hasher.HashPassword(PasswordAtMaxBytes);
+
+        // BCrypt alone returns true here: it ignores everything after byte 72.
+        var result = hasher.VerifyPassword(PasswordAtMaxBytes + "x", hash);
+
+        Assert.False(result);
+    }
+
+    [Fact]
+    public void HashPassword_OverMaxBytes_ThrowsArgumentException()
+    {
+        var hasher = new BCryptPasswordHasher();
+        var password = new string('a', 71) + "é"; // 72 chars, 73 bytes
+
+        Assert.Throws<ArgumentException>(() => hasher.HashPassword(password));
+    }
+
+    [Fact]
+    public void PasswordRules_MaxBytes_DoesNotExceedBCryptLimit()
+    {
+        // The API may be stricter than BCrypt, never looser.
+        Assert.InRange(PasswordRules.MaxBytes, 1, BCryptPasswordHasher.MaxPasswordBytes);
     }
 }
