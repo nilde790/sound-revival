@@ -14,51 +14,77 @@ with AI guidance and review. Repo: `github.com/nilde790/sound-revival`.
 
 ## 1. Current phase and branch
 
-**Phase 2 — Delivery pipeline** (🚧 item 4 of 8 done, PR pending) · 
-branch `feature/ci`, draft [PR #9](https://github.com/nilde790/sound-revival/pull/9)
+**Phase 2 — Delivery pipeline** (🚧 item 4 of 8 done) · on
+`feature/auth-hardening`, based on `main` at `4be3790`.
 
-### Resume here — merge the CI PR
+### Resume here — auth hardening, starting with C16
 
-Item 4 (GitHub Actions CI) is **complete on the branch** (2026-11-26): 
-`build-and-test` green on Ubuntu in about a minute, every guard seen 
-failing, Dependabot/CodeQL/secret scanning on, `main` protected by a 
-ruleset. Item 3 (test platform) was merged via 
-[PR #8](https://github.com/nilde790/sound-revival/pull/8) (`f01d8ba`).
+Item 4 (GitHub Actions CI) is merged: 
+[PR #9](https://github.com/nilde790/sound-revival/pull/9) (merge commit 
+`9474bb7`, 2026-11-26); branch deleted locally and on `origin`. From 
+now on `main` changes only through a PR with `build-and-test` green 
+(ruleset).
 
-**Next action**: mark PR #9 ready and merge it (merge commit; from now 
-on the ruleset enforces it). After the merge: delete the branch, move 
-the table below to §3, check Dependabot's first PRs (no major bump of 
-`Microsoft.*`/`Npgsql` expected) and CodeQL's first results 
-(Security → Code scanning). Then item 5: integration tests (T4); study 
-first LEARNING-PATH 2.5.
+**Plan agreed for the next session** (2026-11-26), in this order:
 
-| Step | State |
-|---|---|
-| 1 · branch, study questions 2.3/2.4 | ✅ `4900bf5` |
-| 2 · `ci.yml` written by the developer: `pull_request` + `push` to `main`, `contents: read`, `ubuntu-latest`, locked restore → Release build → format check → test; .NET 10 runtime installed next to the SDK; first run green (54 s) | ✅ `5cd4820` |
-| 3 · actions pinned by SHA (checkout v7.0.1, setup-dotnet v6.1.0), `concurrency` (cancel only PR runs), 15-min timeout; NuGet cache tried and dropped (restore from cache 15 s vs 6–7 s without) | ✅ `5f515db`, `394a645` |
-| 4 · coverage in CI + ReportGenerator 5.6.1 (local tool) → job summary; `coverage-report/` gitignored | ✅ `7e802ff` |
-| 5 · negative tests via throwaway draft PRs #10–#12: failing test → Test red (exit 2); bad indentation → Check formatting red (WHITESPACE); Moq version changed without lock file → Restore red (NU1004); PRs closed, branches deleted | ✅ |
-| 6 · `dependabot.yml` (NuGet in `/` and `/backend`, GitHub Actions, .NET SDK; weekly, minor/patch grouped, majors tied to .NET ignored); dependency graph, Dependabot alerts and security updates, CodeQL default setup enabled; secret scanning + push protection already on | ✅ `2886bb0` |
-| 7 · ruleset `Protect main` (PR required, 0 approvals, merge commit only, `build-and-test` required, no force push/deletion, no bypass); docs: 06-Architecture (CI/CD), 10-Testing, ENGINEERING-STANDARDS (new SEC-9, DoD), 09-Roadmap, README (badge), CLAUDE.md, STATUS | ✅ |
-
-Notes from this item:
-- YAML structure is indentation: a key 2 spaces off is still valid YAML 
-  but means something else (`steps` became a second job; `cache` landed 
-  on the step instead of `with:`). Typos in keys (`permission`, 
-  `pull request`) are valid YAML too: only GitHub's schema rejects them.
-- The runner image already ships SDK 11 and the .NET 10 runtime; the 
-  workflow still declares both, so it does not depend on the image.
-- Visual Studio regenerates `packages.lock.json` on its own after a 
-  `Directory.Packages.props` change: the real mistake is leaving the 
-  lock file out of the commit, which the locked restore catches.
-- Not adopted on purpose: CI that auto-formats and commits (needs 
-  `contents: write`, commits the developer didn't write); PR comment for 
-  coverage (needs `pull-requests: write` and a third-party action); 
-  CodeQL advanced setup; "require branches to be up to date".
-- Dependabot reads `dependabot.yml` only from `main`: its first PRs come 
-  after the merge. Unverified: whether its NuGet PRs update the lock 
-  files (if not, CI fails them with NU1004).
+1. **Review the bots** (no branch). ✅ PRs #14 and #13 are merged.
+   Local `main` was fast-forwarded to `origin/main` at `4be3790`.
+   The developer approved opening `feature/auth-hardening`; C16 is
+   the next step, beginning with the UTF-8 limit and placement decision.
+   - [PR #14](https://github.com/nilde790/sound-revival/pull/14)
+     `Microsoft.Extensions.TimeProvider.Testing` 10.11.1 → 11.0.1
+     (major, test-only), merged on 2026-11-28 (`ab6a7a7`). CI passed
+     all 223 tests. CodeQL on `main` after the merge (`ab6a7a7`): C# and
+     Actions analyzed, 0 results.
+   - [PR #13](https://github.com/nilde790/sound-revival/pull/13) 
+     (`System.IdentityModel.Tokens.Jwt` 8.19.2 → 8.23.0), merged on
+     2026-11-28 (`4be3790`). Dependabot
+     updated only the Infrastructure lock file; `WebApi` and `UnitTests` 
+     lock the package as `CentralTransitive` through the 
+     `ProjectReference` → `NU1004`. Known Dependabot bug 
+     [dependabot-core#13950](https://github.com/dependabot/dependabot-core/issues/13950), 
+     fix [#16636](https://github.com/dependabot/dependabot-core/pull/16636) 
+     still open. Other updates can hit the same issue if a consuming
+     project's lock file is left stale.
+     Repaired on 2026-11-28 in a separate `git worktree` (so the 
+     uncommitted docs on `main` stayed out of the PR): merged 
+     `origin/main` into the Dependabot branch (`ac4ee30`), then 
+     `59931f7`: transitive pin `Microsoft.IdentityModel.Protocols.OpenIdConnect` 
+     8.23.0 (JwtBearer 10.0.15 brought it at 8.19.2; one version for the 
+     whole IdentityModel family, comment in `Directory.Packages.props` 
+     says when to remove it), lock files regenerated with 
+     `dotnet restore --force-evaluate` (every IdentityModel package at 
+     8.23.0 in every project). Checked locally: locked restore, Release 
+     build, format, 223 tests; API run from the worktree build: register 
+     200, login 200, `POST /api/listings` 201 with a valid token, 401 
+     without a token and with a tampered signature. CI: `build-and-test` 
+     green, CodeQL C# + Actions green. Worktree and local branch 
+     removed. Test data left in the local DB: user 
+     `pr13-…@example.test`, listing "PR13 JWT check".
+   - Why CodeQL was `neutral` on the Dependabot PRs: default setup did 
+     not run on pushes made by Dependabot (no run in the history), so 
+     there was no PR analysis to compare with `main` ("1 configuration 
+     not found"). After the developer-authored push on #13 it ran and 
+     passed. Not a required check; dependency risks are covered by 
+     Dependabot alerts.
+2. **Small fixes** (branch `feature/auth-hardening`, one short PR): 
+   proposed **C16** (BCrypt reads only the first 72 bytes of the 
+   password; options in §4) and **C8** (unknown-email login skips the 
+   hash check: timing reveals registered emails, SEC-6). Chosen because 
+   they are small, unit-testable, have no phase assigned, and should be 
+   closed before the API is deployed. Confirm the choice at the start. 
+   Not included on purpose: debt scheduled for a later item (B4, C9, 
+   C10 → operational endpoints/containers; "phase 3 housekeeping" 
+   items) and S1, which goes **after** T4 so the integration tests 
+   check its migration (email normalization) on real PostgreSQL.
+3. **Item 5, integration tests** (branch `feature/integration-tests`, 
+   T4): `SoundRevival.IntegrationTests` with `WebApplicationFactory` + 
+   Testcontainers (PostgreSQL), data reset between tests, its own CI job 
+   in `ci.yml` (Docker is available on `ubuntu-latest`); TEST-8 and 
+   SEC-9 apply. First targets: the repository query (filters, `sort`, 
+   paging) and the `23505` translation in `UserRepository`. Plan it step 
+   by step. Study first: LEARNING-PATH 2.5. Docker Desktop must be 
+   running locally.
 
 ### Coherence check (2026-11-23)
 
@@ -363,6 +389,38 @@ Notes from this item:
   compatibility" (Visual Studio runs MTP natively); a coverage threshold 
   (CI will show a summary, not gate on a percentage).
 
+**Phase 2, item 4 — GitHub Actions CI** 
+([PR #9](https://github.com/nilde790/sound-revival/pull/9), merged 
+2026-11-26, merge commit `9474bb7`, the first merge under the ruleset): 
+`build-and-test` green on Ubuntu in about a minute, every guard seen 
+failing, Dependabot/CodeQL/secret scanning on (CodeQL: 0 alerts on C#), 
+`main` protected by a ruleset.
+
+| Step | State |
+|---|---|
+| 1 · branch, study questions 2.3/2.4 | ✅ `4900bf5` |
+| 2 · `ci.yml` written by the developer: `pull_request` + `push` to `main`, `contents: read`, `ubuntu-latest`, locked restore → Release build → format check → test; .NET 10 runtime installed next to the SDK; first run green (54 s) | ✅ `5cd4820` |
+| 3 · actions pinned by SHA (checkout v7.0.1, setup-dotnet v6.1.0), `concurrency` (cancel only PR runs), 15-min timeout; NuGet cache tried and dropped (restore from cache 15 s vs 6–7 s without) | ✅ `5f515db`, `394a645` |
+| 4 · coverage in CI + ReportGenerator 5.6.1 (local tool) → job summary; `coverage-report/` gitignored | ✅ `7e802ff` |
+| 5 · negative tests via throwaway draft PRs #10–#12: failing test → Test red (exit 2); bad indentation → Check formatting red (WHITESPACE); Moq version changed without lock file → Restore red (NU1004); PRs closed, branches deleted | ✅ |
+| 6 · `dependabot.yml` (NuGet in `/` and `/backend`, GitHub Actions, .NET SDK; weekly, minor/patch grouped, majors tied to .NET ignored); dependency graph, Dependabot alerts and security updates, CodeQL default setup enabled; secret scanning + push protection already on | ✅ `2886bb0` |
+| 7 · ruleset `Protect main` (PR required, 0 approvals, merge commit only, `build-and-test` required, no force push/deletion, no bypass); docs: 06-Architecture (CI/CD), 10-Testing, ENGINEERING-STANDARDS (new SEC-9, DoD), 09-Roadmap, README (badge), CLAUDE.md, STATUS | ✅ `adc0815` |
+
+Notes from this item:
+- YAML structure is indentation: a key 2 spaces off is still valid YAML 
+  but means something else (`steps` became a second job; `cache` landed 
+  on the step instead of `with:`). Typos in keys (`permission`, 
+  `pull request`) are valid YAML too: only GitHub's schema rejects them.
+- The runner image already ships SDK 11 and the .NET 10 runtime; the 
+  workflow still declares both, so it does not depend on the image.
+- Visual Studio regenerates `packages.lock.json` on its own after a 
+  `Directory.Packages.props` change: the real mistake is leaving the 
+  lock file out of the commit, which the locked restore catches.
+- Not adopted on purpose: CI that auto-formats and commits (needs 
+  `contents: write`, commits the developer didn't write); PR comment for 
+  coverage (needs `pull-requests: write` and a third-party action); 
+  CodeQL advanced setup; "require branches to be up to date".
+
 **Baseline before phase 2** (measured 2026-11-23): clean build with 0 
 warnings, 220/220 tests green, no vulnerable packages (transitive 
 included). Not yet clean: 66 whitespace violations from 
@@ -423,7 +481,7 @@ The docs branch was merged ([PR #5](https://github.com/nilde790/sound-revival/pu
 1. ✅ Core + Infrastructure split (ADR-011), merged via PR #6.
 2. ✅ Build quality (B1–B3, B6), merged via PR #7.
 3. ✅ Test platform (T5), merged via PR #8.
-4. ✅ GitHub Actions CI, on `feature/ci`: draft PR #9 pending (§1).
+4. ✅ GitHub Actions CI, merged via PR #9.
 5. **Next**: integration tests (T4), as their own CI job.
 6. `14-DevOps.md` and the deployment ADR come right before the deploy 
    item, with the constraints listed in the roadmap.
@@ -443,6 +501,7 @@ explains, gives hints on other examples and reviews each file against the
 standards.
 
 ---
-*Last updated: 2026-11-26 — phase 2 item 4 (GitHub Actions CI) complete 
-on `feature/ci`: workflow, SHA pinning, coverage summary, Dependabot, 
-CodeQL, ruleset on `main`. Next: merge draft PR #9 (§1).*
+*Last updated: 2026-11-29 — Local `main` fast-forwarded to `4be3790`
+and `feature/auth-hardening` opened with the local documentation edits.
+Next: agree on the C16 password validation design, then C8, followed by
+phase 2 item 5 (integration tests).*
