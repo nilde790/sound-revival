@@ -17,7 +17,7 @@ with AI guidance and review. Repo: `github.com/nilde790/sound-revival`.
 **Phase 2 — Delivery pipeline** (🚧 item 4 of 8 done) · on
 `feature/auth-hardening`, based on `main` at `4be3790`.
 
-### Resume here — auth hardening: C8 (step 3)
+### Resume here — auth hardening: step 4 (commit docs, PR)
 
 Design agreed on 2026-11-30 (`feature/auth-hardening`):
 
@@ -26,29 +26,38 @@ Design agreed on 2026-11-30 (`feature/auth-hardening`):
 | 0 · branch from `4be3790`; pending docs committed first | ✅ `bd032d7` |
 | 1 · C16a: `PasswordRules` (`MinLength` 8, `MaxBytes` 72) in `Dto/Constants`; new `MaxUtf8BytesAttribute` (`sealed`, default message with field name and limit, `null` valid, wrong type invalid, constructor rejects ≤ 0); `RegisterRequestDto.Password`: `[MinLength(8)]` + `[MaxUtf8Bytes(72)]` (no `[StringLength]` maximum: it would duplicate the error for long ASCII input); `MaxDecimalPlacesAttribute` aligned (`sealed`, wrong type invalid); VAL-9 extended; 07-API-Design updated; 240 tests, build 0 warnings, format clean | ✅ `d11287e` |
 | 2 · C16b: guard in `BCryptPasswordHasher` (`VerifyPassword` → `false` over 72 bytes, so a correct password plus any suffix no longer logs in; `HashPassword` throws `ArgumentException`, the DTO should have stopped it). The hasher owns the algorithm limit (`MaxPasswordBytes`), the DTO the API limit (`PasswordRules.MaxBytes`); a test checks API ≤ BCrypt. Negative test: guard removed → the suffix test fails. SEC-3 deviation removed, C16 closed; 244 tests | ✅ `3533693` |
-| 3 · C8: dummy BCrypt hash computed once in the (singleton) hasher, same work factor, exposed by an explicit `IPasswordHasher` method called by `LoginAsync` when the email is unknown; tests verify the call; SEC-6 notes that registration still reveals registered emails (accepted, mitigated by rate limiting C5) | ⬜ **next** |
-| 4 · docs, final check, PR | ⬜ |
+| 3 · C8: `IPasswordHasher.VerifyAgainstDummyHash(password)` (`void`, never throws); `BCryptPasswordHasher` builds a real dummy hash (default work factor) in its constructor and verifies through `VerifyPassword`, so the 72-byte check behaves as for a known email; `AddInfrastructure` registers a ready instance, so the hash is computed at startup; `LoginAsync` has two branches, the dummy only for an unknown email, one `InvalidCredentialsMessage` constant. Tests: dummy hash valid, 80-byte password doesn't throw, unknown email → dummy once, known email + wrong password → never. Negative checks: invalid dummy hash, dummy call removed, dummy always called → each turns a test red. C8 closed; 248 tests | ✅ `b8d58e4` |
+| 4 · docs (SEC-6 with the accepted registration leak, ARCH-7 ready-instance registration, 06-Architecture lifetimes, 09-Roadmap phase 3 row without C8, STATUS) and manual check done, **not committed yet**; then push, PR, `build-and-test` green, merge | 🚧 **next** |
 
-**Next session starts with step 3, written by the developer** (steps 1–2 
-were implemented by Claude on request, then explained; C8 introduces a 
-new pattern, so the developer writes it with guiding questions and 
-Claude reviews). Questions to work through before coding:
-1. Where does the time difference come from today? (`||` in 
-   `LoginAsync` skips `VerifyPassword` when `user == null`.)
-2. Who may know the BCrypt hash format? (Only Infrastructure, ADR-011: 
-   so the dummy hash lives in `BCryptPasswordHasher`, not in Core.)
-3. When is the dummy hash computed, and how many times? (Hashing costs 
-   ~100 ms: once per process, in the singleton, e.g. a `static readonly` 
-   or `Lazy<string>` field, never per request.)
-4. Does the dummy hash cost the same as a real one? (Same work factor as 
-   `HashPassword`, otherwise the timing still differs.)
-5. Is the new method a question or a command, and what does it return? 
-   (It only spends time: think about its name and return type.)
-6. What does the 72-byte guard do to timing? (Over 72 bytes both known 
-   and unknown emails return without BCrypt: still identical.)
-7. Which test proves the rule, given that time can't be asserted in a 
-   unit test? (Unknown email → the hasher's dummy method is called once, 
-   and the response is still `InvalidCredentialsException`.)
+**Next session**: review and commit the docs changes (one `docs:` 
+commit), push `feature/auth-hardening`, open the PR into `main` (C16 + 
+C8; body lists the three commits and the negative checks), wait for 
+`build-and-test`, merge with a merge commit, delete the branch locally 
+and on `origin`. Then phase 2 item 5, integration tests (plan below).
+
+Manual check (2026-12-01, https :7196, real PostgreSQL): register 200, 
+login 200; known email + wrong password and unknown email both 401 with 
+the same body; 80-byte password 401 for both (no 500). Timing, 10 runs 
+each: known median 107 ms, unknown median 103 ms (before the fix the 
+unknown branch skipped BCrypt). Test user `c8-…@example.test` left in 
+the local DB.
+
+Lessons from C8 (still valid):
+- A side channel exists when work depends on the secret: a lazy 
+  `static readonly` dummy hash was first computed in the unknown-email 
+  branch only (+~100 ms on the first such login after every start). 
+  Fixed by building it at startup.
+- An exception on an expected input is an oracle too: throwing for long 
+  passwords would have turned unknown-email logins into 500s.
+- `AddSingleton(new Impl())` without `<IService>` registers the concrete 
+  type: compiles, then fails to resolve the interface at runtime.
+
+Docker Desktop (2026-12-01): it crashed at startup because orphaned 
+Unix sockets from the 28/11 session (`Docker\run\dockerInference`, 
+`docker-secrets-engine\engine.sock`, error 1920) could not be removed. 
+Fixed by quitting Docker, `wsl --shutdown`, renaming both folders 
+(`*.stale-20261201*`, deletable later) and restarting. Never "Reset to 
+factory defaults": it deletes volumes, including the local database.
 Item 4 (GitHub Actions CI) is merged: 
 [PR #9](https://github.com/nilde790/sound-revival/pull/9) (merge commit 
 `9474bb7`, 2026-11-26); branch deleted locally and on `origin`. From 
@@ -473,7 +482,6 @@ being touched. Remove a row when fixed.
 | S1 🟠 | Schema changes pending: column limits, normalized email (include a data update `lower(trim(email))`, after checking for collisions, so accounts stored before normalization can still log in), `Brand` column (05-Database.md) | entities, migrations | DATA-5 |
 | C13 🟡 | The JWT payload carries the role under the long `ClaimTypes.Role` URI, not `role`: ASP.NET reads it, but the React frontend would have to decode that key (phase 3, e.g. `JsonWebTokenHandler` + `SecurityTokenDescriptor`, and check `RoleClaimType`) | `JwtTokenService` | — |
 | C15 🟡 | Enum-like input normalized inconsistently: `status` in the PATCH body is trimmed (`" sold "` accepted), while query filters must match exactly. One rule for body and query (phase 3 housekeeping) | `ListingService` | VAL-3 |
-| C8 🟡 | Unknown-email login skips the password verification (`IPasswordHasher.VerifyPassword`): timing reveals registered emails | `AuthService.LoginAsync` | SEC-6 |
 | C9 🟡 | No CORS policy | `Program.cs` | SEC-8 |
 | C10 🟡 | `UseHttpsRedirection` with an HTTP-only launch profile | `Program.cs` | CFG-2 |
 | F1 🟡 | Client-side error handling not designed: 08-Frontend-Design covers only `401` (token refresh). Decide in phase 3: one Axios interceptor classifying network / `5xx` / `4xx` (`detail` shown for `4xx`, generic message + `traceId` for `5xx`, non-JSON bodies from the proxy tolerated), form input kept on failure, automatic retry only for idempotent requests (React Query retries queries, not mutations: a `POST` may have succeeded before a `500`, e.g. `CreateAsync` saves, then reloads) | `08-Frontend-Design.md` | — |
@@ -531,8 +539,7 @@ standards.
 
 ---
 *Last updated: 2026-12-01 — `feature/auth-hardening`: C16 closed 
-(`d11287e`, `3533693`), 244 tests, branch pushed to `origin` (no PR 
-yet: opened at step 4); F1 (frontend 
-error handling) added to §4. Next: C8 (step 3) written by the developer 
-with the guiding questions in §1, then step 4 (docs, PR), then phase 2 
-item 5, integration tests.*
+(`d11287e`, `3533693`) and C8 closed (`b8d58e4`, not pushed yet), 248 
+tests, manual check done; docs for step 4 written but not committed. 
+Next: commit docs, push, PR, merge (step 4), then phase 2 item 5, 
+integration tests.*

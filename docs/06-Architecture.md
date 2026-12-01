@@ -103,8 +103,11 @@ flowchart LR
   Controllers never access the database directly, and entities never 
   reach the API (controllers only see DTOs)
 - **Service lifetimes**: services, repositories and `JwtTokenService` 
-  are scoped (one per request, like `AppDbContext`); stateless helpers 
-  (`IPasswordHasher`, `TimeProvider`) are singletons. In Development the 
+  are scoped (one per request, like `AppDbContext`); stateless or 
+  immutable helpers (`IPasswordHasher`, `TimeProvider`) are singletons. 
+  `BCryptPasswordHasher` is registered as a ready instance, so its 
+  constructor computes the dummy hash for unknown-email logins (~100 ms, 
+  SEC-6) at startup instead of during a request. In Development the 
   default host validates the graph on build (`ValidateOnBuild`, 
   `ValidateScopes`), so a wrong lifetime fails at startup
 - **Build configuration** (reproducible builds, rules STYLE-2, STYLE-3, 
