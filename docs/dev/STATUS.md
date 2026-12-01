@@ -14,51 +14,115 @@ with AI guidance and review. Repo: `github.com/nilde790/sound-revival`.
 
 ## 1. Current phase and branch
 
-**Phase 2 — Delivery pipeline** (🚧 item 4 of 8 done, PR pending) · 
-branch `feature/ci`, draft [PR #9](https://github.com/nilde790/sound-revival/pull/9)
+**Phase 2 — Delivery pipeline** (🚧 item 4 of 8 done) · on
+`feature/auth-hardening`, based on `main` at `4be3790`.
 
-### Resume here — merge the CI PR
+### Resume here — auth hardening: step 4 (commit docs, PR)
 
-Item 4 (GitHub Actions CI) is **complete on the branch** (2026-11-26): 
-`build-and-test` green on Ubuntu in about a minute, every guard seen 
-failing, Dependabot/CodeQL/secret scanning on, `main` protected by a 
-ruleset. Item 3 (test platform) was merged via 
-[PR #8](https://github.com/nilde790/sound-revival/pull/8) (`f01d8ba`).
-
-**Next action**: mark PR #9 ready and merge it (merge commit; from now 
-on the ruleset enforces it). After the merge: delete the branch, move 
-the table below to §3, check Dependabot's first PRs (no major bump of 
-`Microsoft.*`/`Npgsql` expected) and CodeQL's first results 
-(Security → Code scanning). Then item 5: integration tests (T4); study 
-first LEARNING-PATH 2.5.
+Design agreed on 2026-11-30 (`feature/auth-hardening`):
 
 | Step | State |
 |---|---|
-| 1 · branch, study questions 2.3/2.4 | ✅ `4900bf5` |
-| 2 · `ci.yml` written by the developer: `pull_request` + `push` to `main`, `contents: read`, `ubuntu-latest`, locked restore → Release build → format check → test; .NET 10 runtime installed next to the SDK; first run green (54 s) | ✅ `5cd4820` |
-| 3 · actions pinned by SHA (checkout v7.0.1, setup-dotnet v6.1.0), `concurrency` (cancel only PR runs), 15-min timeout; NuGet cache tried and dropped (restore from cache 15 s vs 6–7 s without) | ✅ `5f515db`, `394a645` |
-| 4 · coverage in CI + ReportGenerator 5.6.1 (local tool) → job summary; `coverage-report/` gitignored | ✅ `7e802ff` |
-| 5 · negative tests via throwaway draft PRs #10–#12: failing test → Test red (exit 2); bad indentation → Check formatting red (WHITESPACE); Moq version changed without lock file → Restore red (NU1004); PRs closed, branches deleted | ✅ |
-| 6 · `dependabot.yml` (NuGet in `/` and `/backend`, GitHub Actions, .NET SDK; weekly, minor/patch grouped, majors tied to .NET ignored); dependency graph, Dependabot alerts and security updates, CodeQL default setup enabled; secret scanning + push protection already on | ✅ `2886bb0` |
-| 7 · ruleset `Protect main` (PR required, 0 approvals, merge commit only, `build-and-test` required, no force push/deletion, no bypass); docs: 06-Architecture (CI/CD), 10-Testing, ENGINEERING-STANDARDS (new SEC-9, DoD), 09-Roadmap, README (badge), CLAUDE.md, STATUS | ✅ |
+| 0 · branch from `4be3790`; pending docs committed first | ✅ `bd032d7` |
+| 1 · C16a: `PasswordRules` (`MinLength` 8, `MaxBytes` 72) in `Dto/Constants`; new `MaxUtf8BytesAttribute` (`sealed`, default message with field name and limit, `null` valid, wrong type invalid, constructor rejects ≤ 0); `RegisterRequestDto.Password`: `[MinLength(8)]` + `[MaxUtf8Bytes(72)]` (no `[StringLength]` maximum: it would duplicate the error for long ASCII input); `MaxDecimalPlacesAttribute` aligned (`sealed`, wrong type invalid); VAL-9 extended; 07-API-Design updated; 240 tests, build 0 warnings, format clean | ✅ `d11287e` |
+| 2 · C16b: guard in `BCryptPasswordHasher` (`VerifyPassword` → `false` over 72 bytes, so a correct password plus any suffix no longer logs in; `HashPassword` throws `ArgumentException`, the DTO should have stopped it). The hasher owns the algorithm limit (`MaxPasswordBytes`), the DTO the API limit (`PasswordRules.MaxBytes`); a test checks API ≤ BCrypt. Negative test: guard removed → the suffix test fails. SEC-3 deviation removed, C16 closed; 244 tests | ✅ `3533693` |
+| 3 · C8: `IPasswordHasher.VerifyAgainstDummyHash(password)` (`void`, never throws); `BCryptPasswordHasher` builds a real dummy hash (default work factor) in its constructor and verifies through `VerifyPassword`, so the 72-byte check behaves as for a known email; `AddInfrastructure` registers a ready instance, so the hash is computed at startup; `LoginAsync` has two branches, the dummy only for an unknown email, one `InvalidCredentialsMessage` constant. Tests: dummy hash valid, 80-byte password doesn't throw, unknown email → dummy once, known email + wrong password → never. Negative checks: invalid dummy hash, dummy call removed, dummy always called → each turns a test red. C8 closed; 248 tests | ✅ `b8d58e4` |
+| 4 · docs (SEC-6 with the accepted registration leak, ARCH-7 ready-instance registration, 06-Architecture lifetimes, 09-Roadmap phase 3 row without C8, STATUS) and manual check done, **not committed yet**; then push, PR, `build-and-test` green, merge | 🚧 **next** |
 
-Notes from this item:
-- YAML structure is indentation: a key 2 spaces off is still valid YAML 
-  but means something else (`steps` became a second job; `cache` landed 
-  on the step instead of `with:`). Typos in keys (`permission`, 
-  `pull request`) are valid YAML too: only GitHub's schema rejects them.
-- The runner image already ships SDK 11 and the .NET 10 runtime; the 
-  workflow still declares both, so it does not depend on the image.
-- Visual Studio regenerates `packages.lock.json` on its own after a 
-  `Directory.Packages.props` change: the real mistake is leaving the 
-  lock file out of the commit, which the locked restore catches.
-- Not adopted on purpose: CI that auto-formats and commits (needs 
-  `contents: write`, commits the developer didn't write); PR comment for 
-  coverage (needs `pull-requests: write` and a third-party action); 
-  CodeQL advanced setup; "require branches to be up to date".
-- Dependabot reads `dependabot.yml` only from `main`: its first PRs come 
-  after the merge. Unverified: whether its NuGet PRs update the lock 
-  files (if not, CI fails them with NU1004).
+**Next session**: review and commit the docs changes (one `docs:` 
+commit), push `feature/auth-hardening`, open the PR into `main` (C16 + 
+C8; body lists the three commits and the negative checks), wait for 
+`build-and-test`, merge with a merge commit, delete the branch locally 
+and on `origin`. Then phase 2 item 5, integration tests (plan below).
+
+Manual check (2026-12-01, https :7196, real PostgreSQL): register 200, 
+login 200; known email + wrong password and unknown email both 401 with 
+the same body; 80-byte password 401 for both (no 500). Timing, 10 runs 
+each: known median 107 ms, unknown median 103 ms (before the fix the 
+unknown branch skipped BCrypt). Test user `c8-…@example.test` left in 
+the local DB.
+
+Lessons from C8 (still valid):
+- A side channel exists when work depends on the secret: a lazy 
+  `static readonly` dummy hash was first computed in the unknown-email 
+  branch only (+~100 ms on the first such login after every start). 
+  Fixed by building it at startup.
+- An exception on an expected input is an oracle too: throwing for long 
+  passwords would have turned unknown-email logins into 500s.
+- `AddSingleton(new Impl())` without `<IService>` registers the concrete 
+  type: compiles, then fails to resolve the interface at runtime.
+
+Docker Desktop (2026-12-01): it crashed at startup because orphaned 
+Unix sockets from the 28/11 session (`Docker\run\dockerInference`, 
+`docker-secrets-engine\engine.sock`, error 1920) could not be removed. 
+Fixed by quitting Docker, `wsl --shutdown`, renaming both folders 
+(`*.stale-20261201*`, deletable later) and restarting. Never "Reset to 
+factory defaults": it deletes volumes, including the local database.
+Item 4 (GitHub Actions CI) is merged: 
+[PR #9](https://github.com/nilde790/sound-revival/pull/9) (merge commit 
+`9474bb7`, 2026-11-26); branch deleted locally and on `origin`. From 
+now on `main` changes only through a PR with `build-and-test` green 
+(ruleset).
+
+**Plan agreed for the next session** (2026-11-26), in this order:
+
+1. **Review the bots** (no branch). ✅ PRs #14 and #13 are merged.
+   Local `main` was fast-forwarded to `origin/main` at `4be3790`.
+   `feature/auth-hardening` opened; progress in the table above.
+   - [PR #14](https://github.com/nilde790/sound-revival/pull/14)
+     `Microsoft.Extensions.TimeProvider.Testing` 10.11.1 → 11.0.1
+     (major, test-only), merged on 2026-11-28 (`ab6a7a7`). CI passed
+     all 223 tests. CodeQL on `main` after the merge (`ab6a7a7`): C# and
+     Actions analyzed, 0 results.
+   - [PR #13](https://github.com/nilde790/sound-revival/pull/13) 
+     (`System.IdentityModel.Tokens.Jwt` 8.19.2 → 8.23.0), merged on
+     2026-11-28 (`4be3790`). Dependabot
+     updated only the Infrastructure lock file; `WebApi` and `UnitTests` 
+     lock the package as `CentralTransitive` through the 
+     `ProjectReference` → `NU1004`. Known Dependabot bug 
+     [dependabot-core#13950](https://github.com/dependabot/dependabot-core/issues/13950), 
+     fix [#16636](https://github.com/dependabot/dependabot-core/pull/16636) 
+     still open. Other updates can hit the same issue if a consuming
+     project's lock file is left stale.
+     Repaired on 2026-11-28 in a separate `git worktree` (so the 
+     uncommitted docs on `main` stayed out of the PR): merged 
+     `origin/main` into the Dependabot branch (`ac4ee30`), then 
+     `59931f7`: transitive pin `Microsoft.IdentityModel.Protocols.OpenIdConnect` 
+     8.23.0 (JwtBearer 10.0.15 brought it at 8.19.2; one version for the 
+     whole IdentityModel family, comment in `Directory.Packages.props` 
+     says when to remove it), lock files regenerated with 
+     `dotnet restore --force-evaluate` (every IdentityModel package at 
+     8.23.0 in every project). Checked locally: locked restore, Release 
+     build, format, 223 tests; API run from the worktree build: register 
+     200, login 200, `POST /api/listings` 201 with a valid token, 401 
+     without a token and with a tampered signature. CI: `build-and-test` 
+     green, CodeQL C# + Actions green. Worktree and local branch 
+     removed. Test data left in the local DB: user 
+     `pr13-…@example.test`, listing "PR13 JWT check".
+   - Why CodeQL was `neutral` on the Dependabot PRs: default setup did 
+     not run on pushes made by Dependabot (no run in the history), so 
+     there was no PR analysis to compare with `main` ("1 configuration 
+     not found"). After the developer-authored push on #13 it ran and 
+     passed. Not a required check; dependency risks are covered by 
+     Dependabot alerts.
+2. **Small fixes** (branch `feature/auth-hardening`, one short PR): 
+   proposed **C16** (BCrypt reads only the first 72 bytes of the 
+   password; options in §4) and **C8** (unknown-email login skips the 
+   hash check: timing reveals registered emails, SEC-6). Chosen because 
+   they are small, unit-testable, have no phase assigned, and should be 
+   closed before the API is deployed. Confirm the choice at the start. 
+   Not included on purpose: debt scheduled for a later item (B4, C9, 
+   C10 → operational endpoints/containers; "phase 3 housekeeping" 
+   items) and S1, which goes **after** T4 so the integration tests 
+   check its migration (email normalization) on real PostgreSQL.
+3. **Item 5, integration tests** (branch `feature/integration-tests`, 
+   T4): `SoundRevival.IntegrationTests` with `WebApplicationFactory` + 
+   Testcontainers (PostgreSQL), data reset between tests, its own CI job 
+   in `ci.yml` (Docker is available on `ubuntu-latest`); TEST-8 and 
+   SEC-9 apply. First targets: the repository query (filters, `sort`, 
+   paging) and the `23505` translation in `UserRepository`. Plan it step 
+   by step. Study first: LEARNING-PATH 2.5. Docker Desktop must be 
+   running locally.
 
 ### Coherence check (2026-11-23)
 
@@ -363,6 +427,38 @@ Notes from this item:
   compatibility" (Visual Studio runs MTP natively); a coverage threshold 
   (CI will show a summary, not gate on a percentage).
 
+**Phase 2, item 4 — GitHub Actions CI** 
+([PR #9](https://github.com/nilde790/sound-revival/pull/9), merged 
+2026-11-26, merge commit `9474bb7`, the first merge under the ruleset): 
+`build-and-test` green on Ubuntu in about a minute, every guard seen 
+failing, Dependabot/CodeQL/secret scanning on (CodeQL: 0 alerts on C#), 
+`main` protected by a ruleset.
+
+| Step | State |
+|---|---|
+| 1 · branch, study questions 2.3/2.4 | ✅ `4900bf5` |
+| 2 · `ci.yml` written by the developer: `pull_request` + `push` to `main`, `contents: read`, `ubuntu-latest`, locked restore → Release build → format check → test; .NET 10 runtime installed next to the SDK; first run green (54 s) | ✅ `5cd4820` |
+| 3 · actions pinned by SHA (checkout v7.0.1, setup-dotnet v6.1.0), `concurrency` (cancel only PR runs), 15-min timeout; NuGet cache tried and dropped (restore from cache 15 s vs 6–7 s without) | ✅ `5f515db`, `394a645` |
+| 4 · coverage in CI + ReportGenerator 5.6.1 (local tool) → job summary; `coverage-report/` gitignored | ✅ `7e802ff` |
+| 5 · negative tests via throwaway draft PRs #10–#12: failing test → Test red (exit 2); bad indentation → Check formatting red (WHITESPACE); Moq version changed without lock file → Restore red (NU1004); PRs closed, branches deleted | ✅ |
+| 6 · `dependabot.yml` (NuGet in `/` and `/backend`, GitHub Actions, .NET SDK; weekly, minor/patch grouped, majors tied to .NET ignored); dependency graph, Dependabot alerts and security updates, CodeQL default setup enabled; secret scanning + push protection already on | ✅ `2886bb0` |
+| 7 · ruleset `Protect main` (PR required, 0 approvals, merge commit only, `build-and-test` required, no force push/deletion, no bypass); docs: 06-Architecture (CI/CD), 10-Testing, ENGINEERING-STANDARDS (new SEC-9, DoD), 09-Roadmap, README (badge), CLAUDE.md, STATUS | ✅ `adc0815` |
+
+Notes from this item:
+- YAML structure is indentation: a key 2 spaces off is still valid YAML 
+  but means something else (`steps` became a second job; `cache` landed 
+  on the step instead of `with:`). Typos in keys (`permission`, 
+  `pull request`) are valid YAML too: only GitHub's schema rejects them.
+- The runner image already ships SDK 11 and the .NET 10 runtime; the 
+  workflow still declares both, so it does not depend on the image.
+- Visual Studio regenerates `packages.lock.json` on its own after a 
+  `Directory.Packages.props` change: the real mistake is leaving the 
+  lock file out of the commit, which the locked restore catches.
+- Not adopted on purpose: CI that auto-formats and commits (needs 
+  `contents: write`, commits the developer didn't write); PR comment for 
+  coverage (needs `pull-requests: write` and a third-party action); 
+  CodeQL advanced setup; "require branches to be up to date".
+
 **Baseline before phase 2** (measured 2026-11-23): clean build with 0 
 warnings, 220/220 tests green, no vulnerable packages (transitive 
 included). Not yet clean: 66 whitespace violations from 
@@ -386,10 +482,9 @@ being touched. Remove a row when fixed.
 | S1 🟠 | Schema changes pending: column limits, normalized email (include a data update `lower(trim(email))`, after checking for collisions, so accounts stored before normalization can still log in), `Brand` column (05-Database.md) | entities, migrations | DATA-5 |
 | C13 🟡 | The JWT payload carries the role under the long `ClaimTypes.Role` URI, not `role`: ASP.NET reads it, but the React frontend would have to decode that key (phase 3, e.g. `JsonWebTokenHandler` + `SecurityTokenDescriptor`, and check `RoleClaimType`) | `JwtTokenService` | — |
 | C15 🟡 | Enum-like input normalized inconsistently: `status` in the PATCH body is trimmed (`" sold "` accepted), while query filters must match exactly. One rule for body and query (phase 3 housekeeping) | `ListingService` | VAL-3 |
-| C16 🟡 | BCrypt hashes only the first 72 bytes, but `RegisterRequestDto` allows 128 characters (more bytes in UTF-8): two long passwords sharing the first 72 bytes are equivalent, silently. Options: lower `[StringLength]` to 72 *and* reject passwords over 72 UTF-8 bytes (a custom attribute, VAL-9), or check the byte length in `BCryptPasswordHasher`; mirror the limit in 07-API-Design | `RegisterRequestDto`, `BCryptPasswordHasher` | SEC-3 |
-| C8 🟡 | Unknown-email login skips the password verification (`IPasswordHasher.VerifyPassword`): timing reveals registered emails | `AuthService.LoginAsync` | SEC-6 |
 | C9 🟡 | No CORS policy | `Program.cs` | SEC-8 |
 | C10 🟡 | `UseHttpsRedirection` with an HTTP-only launch profile | `Program.cs` | CFG-2 |
+| F1 🟡 | Client-side error handling not designed: 08-Frontend-Design covers only `401` (token refresh). Decide in phase 3: one Axios interceptor classifying network / `5xx` / `4xx` (`detail` shown for `4xx`, generic message + `traceId` for `5xx`, non-JSON bodies from the proxy tolerated), form input kept on failure, automatic retry only for idempotent requests (React Query retries queries, not mutations: a `POST` may have succeeded before a `500`, e.g. `CreateAsync` saves, then reloads) | `08-Frontend-Design.md` | — |
 
 **Architecture**
 
@@ -423,7 +518,7 @@ The docs branch was merged ([PR #5](https://github.com/nilde790/sound-revival/pu
 1. ✅ Core + Infrastructure split (ADR-011), merged via PR #6.
 2. ✅ Build quality (B1–B3, B6), merged via PR #7.
 3. ✅ Test platform (T5), merged via PR #8.
-4. ✅ GitHub Actions CI, on `feature/ci`: draft PR #9 pending (§1).
+4. ✅ GitHub Actions CI, merged via PR #9.
 5. **Next**: integration tests (T4), as their own CI job.
 6. `14-DevOps.md` and the deployment ADR come right before the deploy 
    item, with the constraints listed in the roadmap.
@@ -443,6 +538,8 @@ explains, gives hints on other examples and reviews each file against the
 standards.
 
 ---
-*Last updated: 2026-11-26 — phase 2 item 4 (GitHub Actions CI) complete 
-on `feature/ci`: workflow, SHA pinning, coverage summary, Dependabot, 
-CodeQL, ruleset on `main`. Next: merge draft PR #9 (§1).*
+*Last updated: 2026-12-01 — `feature/auth-hardening`: C16 closed 
+(`d11287e`, `3533693`) and C8 closed (`b8d58e4`, not pushed yet), 248 
+tests, manual check done; docs for step 4 written but not committed. 
+Next: commit docs, push, PR, merge (step 4), then phase 2 item 5, 
+integration tests.*

@@ -132,7 +132,7 @@ visitors (FR-15, US-16, US-17) were completed in phase 1.
 | ⬜ | Refresh tokens: `RefreshTokens` table, `POST /api/auth/refresh` and `/logout`, rotation with reuse detection, `HttpOnly` cookie; short-lived access token | ADR-012, FR-3 |
 | ⬜ | JWT role claim under a key the frontend can read (`role`) | C13 |
 | ⬜ | Image upload/delete (max 5, owner only); stored files deleted with their listing | FR-19, US-6, US-8 |
-| ⬜ | Rate limiting on login/register per client IP (read through the forwarded headers set up in phase 2); constant-time login failure | NFR-11, C5, C8 |
+| ⬜ | Rate limiting on login/register per client IP (read through the forwarded headers set up in phase 2). Constant-time login failure (C8) already done in phase 2 (`feature/auth-hardening`) | NFR-11, C5 |
 | ⬜ | Seed data: 1,000 realistic listings, loaded only in local/dev environments | NFR-4 |
 
 **Done when**: all v1 endpoints in 07-API-Design.md are implemented, 

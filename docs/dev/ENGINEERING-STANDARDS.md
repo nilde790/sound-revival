@@ -46,9 +46,12 @@ See [`../06-Architecture.md`](../06-Architecture.md) and ADR-004.
 - **ARCH-7 (MUST)** Every new service/repository has an interface and a 
   registration with the right lifetime: **scoped** for anything that 
   uses `AppDbContext` or per-request state (services, repositories); 
-  **singleton** only for stateless, thread-safe helpers 
+  **singleton** only for stateless or immutable, thread-safe helpers 
   (`IPasswordHasher`, `TimeProvider`); never a singleton that depends on 
-  a scoped service (captive dependency). Infrastructure implementations 
+  a scoped service (captive dependency). Register a ready instance 
+  (`AddSingleton<IService>(new Impl())`, service type always explicit) 
+  only when its constructor must run at startup, and say why in a 
+  comment. Infrastructure implementations 
   are registered in `AddInfrastructure()`, Core services in 
   `Program.cs`.
 - **ARCH-8 (CONSIDER) Keep entities simple** until real state transitions 
@@ -91,6 +94,9 @@ cross-field rules; data-dependent rules in the service
   value of its type: it returns valid/invalid. Avoid arithmetic that can 
   overflow (prefer `Math.Round(x, n) == x` to `x * 10^n % 1`); its unit 
   tests include the type's extremes (`MinValue`, `MaxValue`) and `null`. 
+  `null` is valid (that is `[Required]`'s job); a value of the wrong type 
+  is invalid (fail closed: a misplaced attribute shows up as a `400` in 
+  the first test instead of silently skipping the check). 
   *Why*: model validation runs every attribute of a property, so an 
   exception on user input becomes a 500 instead of a 400 
   (`MaxDecimalPlacesAttribute` overflowed on `decimal.MaxValue`).
@@ -163,13 +169,21 @@ See [`../05-Database.md`](../05-Database.md).
   the claims (`ClaimTypes.NameIdentifier`), never from the client.
 - **SEC-3 (MUST)** Passwords only hashed with BCrypt, through 
   `IPasswordHasher` (never the library in Core); passwords and hashes 
-  never logged or returned. BCrypt reads only the first 72 bytes: input 
-  limits must not allow longer passwords (open deviation: C16).
+  never logged or returned. BCrypt reads only the first 72 bytes: the 
+  API rejects longer passwords at registration (`PasswordRules.MaxBytes`, 
+  never above `BCryptPasswordHasher.MaxPasswordBytes`), and the hasher 
+  refuses to hash them and never verifies them.
 - **SEC-4 (MUST)** No secrets in git: local gitignored settings or 
   `dotnet user-secrets`; environment variables when deployed.
 - **SEC-5 (SHOULD)** Rate limit login/register (`AddRateLimiter`) (C5).
-- **SEC-6 (SHOULD)** Login failures identical in message *and* timing 
-  (C8).
+- **SEC-6 (SHOULD)** Login failures identical in message *and* timing: 
+  one message constant, and exactly one BCrypt verification per branch 
+  (unknown email → `IPasswordHasher.VerifyAgainstDummyHash`, which goes 
+  through `VerifyPassword`, 72-byte check included, and never throws). 
+  Any work that runs only in one branch, a lazy initialization included, 
+  reopens the leak. Accepted: registration still answers "email already 
+  registered", so it reveals registered emails; mitigated by rate 
+  limiting (SEC-5, C5).
 - **SEC-7 (MUST)** Fix vulnerable dependencies (NU1901–NU1904); a pin 
   used as a fix carries a comment with the advisory id.
 - **SEC-8 (MUST, before the frontend)** CORS allows only known origins.

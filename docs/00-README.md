@@ -64,7 +64,8 @@ we work, not what the product is:
   and self-check questions. Extended at the start of each phase.
 
 Working conventions for contributors (and for Claude Code) are in 
-[`/CLAUDE.md`](../CLAUDE.md).
+[`/CLAUDE.md`](../CLAUDE.md); other AI agents (e.g. Codex) start from 
+[`/AGENTS.md`](../AGENTS.md), which points back to it.
 
 ## Documentation lifecycle
 
@@ -74,7 +75,7 @@ Not all documents change in the same way. Each category has its own rule:
 |---|---|---|---|
 | **Decision records** (ADRs) | `docs/adr/` | **Immutable.** An `Accepted` ADR is never rewritten. If a decision changes, a new ADR supersedes it, and the old one only gets its status changed to `Superseded by ADR-0xx`. | Anyone who wants to know *why* the system is built this way |
 | **Product & technical docs** (vision, requirements, domain, database, architecture, API, frontend, testing, …) | `docs/` (numbered files) | **Living.** They describe the system: the target design, with the real implementation state marked explicitly (✅ / 🚧 / ⬜). They are updated **in the same branch/PR** as the code that changes them (docs-as-code). A doc that disagrees with the code is a bug. | Recruiters, developers, future me |
-| **Development guides** (status, standards, learning material) + `CLAUDE.md` + Claude Code skills | `docs/dev/`, repository root, `.claude/` | **Dynamic.** Updated often: every work session (status) or whenever a recurring mistake shows a gap (standards). | The developer and the AI assistant |
+| **Development guides** (status, standards, learning material) + `CLAUDE.md`, `AGENTS.md` + Claude Code skills | `docs/dev/`, repository root, `.claude/` | **Dynamic.** Updated often: every work session (status) or whenever a recurring mistake shows a gap (standards). | The developer and the AI assistant |
 
 In practice: the **what** and the **how** live in the living docs, the 
 **why** lives in ADRs. When a design changes, update the living doc 

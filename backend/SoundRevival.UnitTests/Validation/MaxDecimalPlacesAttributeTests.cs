@@ -35,5 +35,14 @@ public class MaxDecimalPlacesAttributeTests
         Assert.True(result);
     }
 
+    [Fact]
+    public void IsValid_NonDecimalValue_ReturnsFalse()
+    {
+        var maxDecimal = new MaxDecimalPlacesAttribute(2);
+        var result = maxDecimal.IsValid("1.5");
+
+        Assert.False(result);
+    }
+
 
 }
