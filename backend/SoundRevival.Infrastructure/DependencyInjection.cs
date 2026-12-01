@@ -22,8 +22,10 @@ public static class DependencyInjection
         services.AddScoped<IListingRepository, ListingRepository>();
         services.AddScoped<ITokenService, JwtTokenService>();
 
-        // Stateless: one instance for the whole app.
-        services.AddSingleton<IPasswordHasher, BCryptPasswordHasher>();
+        // Created here, at startup, not at the first request: its constructor computes the
+        // dummy hash (~100 ms) used for unknown-email logins (SEC-6), so the first login
+        // takes the same time whether the email exists or not.
+        services.AddSingleton<IPasswordHasher>(new BCryptPasswordHasher());
 
         services.AddOptions<JwtSettings>()
             .Bind(configuration.GetSection("Jwt"))

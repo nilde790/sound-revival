@@ -92,6 +92,32 @@ public class AuthServiceTests
         Assert.Equal(user.Id, result.UserId);
     }
 
+    // Timing can't be asserted; these twins assert its cause (C8, SEC-6): an unknown email and
+    // a known email with a wrong password both answer 401 after exactly one BCrypt verification.
+
+    [Fact]
+    public async Task LoginAsync_UnknownEmail_VerifiesAgainstDummyHash()
+    {
+        var request = new LoginRequestDto { Email = "unknownemail@gmail.com", Password = "test" };
+        _userRepo.Setup(r => r.FindUserByEmail("unknownemail@gmail.com")).ReturnsAsync((User?)null);
+
+        await Assert.ThrowsAsync<InvalidCredentialsException>(() => _authService.LoginAsync(request));
+
+        _passwordHasher.Verify(p => p.VerifyAgainstDummyHash(request.Password), Times.Once);
+    }
+
+    [Fact]
+    public async Task LoginAsync_KnownEmailWrongPassword_DoesNotVerifyAgainstDummyHash()
+    {
+        var request = new LoginRequestDto { Email = "knownemail@gmail.com", Password = "wrongpassword" };
+        _userRepo.Setup(r => r.FindUserByEmail("knownemail@gmail.com")).ReturnsAsync(CreateUser(request.Email, "correctpassword"));
+
+        await Assert.ThrowsAsync<InvalidCredentialsException>(() => _authService.LoginAsync(request));
+
+        // VerifyPassword already spends the time here: a dummy call too would make this branch slower.
+        _passwordHasher.Verify(p => p.VerifyAgainstDummyHash(It.IsAny<string>()), Times.Never);
+    }
+
     // ---------- RegisterAsync ----------
 
     [Fact]

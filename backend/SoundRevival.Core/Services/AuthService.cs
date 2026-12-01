@@ -8,9 +8,12 @@ namespace SoundRevival.Core.Services;
 
 public class AuthService : IAuthService
 {
+    // One message for unknown email and wrong password: different texts would reveal
+    // which emails are registered (SEC-6).
+    private const string InvalidCredentialsMessage = "Invalid email or password.";
+
     private readonly IUserRepository _repository;
     private readonly ITokenService _tokenService;
-
     private readonly IPasswordHasher _passwordHasher;
 
     public AuthService(IUserRepository repo, ITokenService tokenService, IPasswordHasher passwordHasher)
@@ -69,10 +72,15 @@ public class AuthService : IAuthService
 
         var user = await _repository.FindUserByEmail(email);
 
-        if (user == null || !_passwordHasher.VerifyPassword(request.Password, user.PasswordHash))
+        if (user == null)
         {
-            throw new InvalidCredentialsException("Invalid email or password.");
+            _passwordHasher.VerifyAgainstDummyHash(request.Password);
+            throw new InvalidCredentialsException(InvalidCredentialsMessage);
+        }
 
+        if (!_passwordHasher.VerifyPassword(request.Password, user.PasswordHash))
+        {
+            throw new InvalidCredentialsException(InvalidCredentialsMessage);
         }
 
         return CreateAuthResponse(user);
