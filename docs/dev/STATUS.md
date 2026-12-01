@@ -25,10 +25,30 @@ Design agreed on 2026-11-30 (`feature/auth-hardening`):
 |---|---|
 | 0 · branch from `4be3790`; pending docs committed first | ✅ `bd032d7` |
 | 1 · C16a: `PasswordRules` (`MinLength` 8, `MaxBytes` 72) in `Dto/Constants`; new `MaxUtf8BytesAttribute` (`sealed`, default message with field name and limit, `null` valid, wrong type invalid, constructor rejects ≤ 0); `RegisterRequestDto.Password`: `[MinLength(8)]` + `[MaxUtf8Bytes(72)]` (no `[StringLength]` maximum: it would duplicate the error for long ASCII input); `MaxDecimalPlacesAttribute` aligned (`sealed`, wrong type invalid); VAL-9 extended; 07-API-Design updated; 240 tests, build 0 warnings, format clean | ✅ `d11287e` |
-| 2 · C16b: guard in `BCryptPasswordHasher` (`VerifyPassword` → `false` over 72 bytes, so a correct password plus any suffix no longer logs in; `HashPassword` throws `ArgumentException`, the DTO should have stopped it). The hasher owns the algorithm limit (`MaxPasswordBytes`), the DTO the API limit (`PasswordRules.MaxBytes`); a test checks API ≤ BCrypt. Negative test: guard removed → the suffix test fails. SEC-3 deviation removed, C16 closed; 244 tests | ✅ uncommitted |
-| 3 · C8: dummy BCrypt hash computed once in the (singleton) hasher, same work factor, exposed by an explicit `IPasswordHasher` method called by `LoginAsync` when the email is unknown; tests verify the call; SEC-6 notes that registration still reveals registered emails (accepted, mitigated by rate limiting C5) | ⬜ |
+| 2 · C16b: guard in `BCryptPasswordHasher` (`VerifyPassword` → `false` over 72 bytes, so a correct password plus any suffix no longer logs in; `HashPassword` throws `ArgumentException`, the DTO should have stopped it). The hasher owns the algorithm limit (`MaxPasswordBytes`), the DTO the API limit (`PasswordRules.MaxBytes`); a test checks API ≤ BCrypt. Negative test: guard removed → the suffix test fails. SEC-3 deviation removed, C16 closed; 244 tests | ✅ `3533693` |
+| 3 · C8: dummy BCrypt hash computed once in the (singleton) hasher, same work factor, exposed by an explicit `IPasswordHasher` method called by `LoginAsync` when the email is unknown; tests verify the call; SEC-6 notes that registration still reveals registered emails (accepted, mitigated by rate limiting C5) | ⬜ **next** |
 | 4 · docs, final check, PR | ⬜ |
 
+**Next session starts with step 3, written by the developer** (steps 1–2 
+were implemented by Claude on request, then explained; C8 introduces a 
+new pattern, so the developer writes it with guiding questions and 
+Claude reviews). Questions to work through before coding:
+1. Where does the time difference come from today? (`||` in 
+   `LoginAsync` skips `VerifyPassword` when `user == null`.)
+2. Who may know the BCrypt hash format? (Only Infrastructure, ADR-011: 
+   so the dummy hash lives in `BCryptPasswordHasher`, not in Core.)
+3. When is the dummy hash computed, and how many times? (Hashing costs 
+   ~100 ms: once per process, in the singleton, e.g. a `static readonly` 
+   or `Lazy<string>` field, never per request.)
+4. Does the dummy hash cost the same as a real one? (Same work factor as 
+   `HashPassword`, otherwise the timing still differs.)
+5. Is the new method a question or a command, and what does it return? 
+   (It only spends time: think about its name and return type.)
+6. What does the 72-byte guard do to timing? (Over 72 bytes both known 
+   and unknown emails return without BCrypt: still identical.)
+7. Which test proves the rule, given that time can't be asserted in a 
+   unit test? (Unknown email → the hasher's dummy method is called once, 
+   and the response is still `InvalidCredentialsException`.)
 Item 4 (GitHub Actions CI) is merged: 
 [PR #9](https://github.com/nilde790/sound-revival/pull/9) (merge commit 
 `9474bb7`, 2026-11-26); branch deleted locally and on `origin`. From 
@@ -456,6 +476,7 @@ being touched. Remove a row when fixed.
 | C8 🟡 | Unknown-email login skips the password verification (`IPasswordHasher.VerifyPassword`): timing reveals registered emails | `AuthService.LoginAsync` | SEC-6 |
 | C9 🟡 | No CORS policy | `Program.cs` | SEC-8 |
 | C10 🟡 | `UseHttpsRedirection` with an HTTP-only launch profile | `Program.cs` | CFG-2 |
+| F1 🟡 | Client-side error handling not designed: 08-Frontend-Design covers only `401` (token refresh). Decide in phase 3: one Axios interceptor classifying network / `5xx` / `4xx` (`detail` shown for `4xx`, generic message + `traceId` for `5xx`, non-JSON bodies from the proxy tolerated), form input kept on failure, automatic retry only for idempotent requests (React Query retries queries, not mutations: a `POST` may have succeeded before a `500`, e.g. `CreateAsync` saves, then reloads) | `08-Frontend-Design.md` | — |
 
 **Architecture**
 
@@ -509,6 +530,9 @@ explains, gives hints on other examples and reviews each file against the
 standards.
 
 ---
-*Last updated: 2026-12-01 — `feature/auth-hardening`: C16 closed (step 1 
-`d11287e`, step 2 hasher guard uncommitted), 244 tests. Next: C8 (step 3), 
-then phase 2 item 5, integration tests (§1).*
+*Last updated: 2026-12-01 — `feature/auth-hardening`: C16 closed 
+(`d11287e`, `3533693`), 244 tests, branch pushed to `origin` (no PR 
+yet: opened at step 4); F1 (frontend 
+error handling) added to §4. Next: C8 (step 3) written by the developer 
+with the guiding questions in §1, then step 4 (docs, PR), then phase 2 
+item 5, integration tests.*

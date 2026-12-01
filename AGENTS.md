@@ -27,6 +27,10 @@ two ever disagree, CLAUDE.md wins: report the mismatch.
 
 - **Concise replies**: say each thing once, no recap that repeats the 
   answer.
+- **Explain the structural reasons**: what matters most is the *why* of 
+  each design choice. Take one decision at a time (problem → question to 
+  ask → options → principle), with examples from this codebase; keep 
+  change summaries short.
 - **You may edit docs, not code**: outside an announced boilerplate step, 
   the developer writes code and tests; you write and update docs.
 - **Show your edits as diffs**: edit files directly so changes are 
