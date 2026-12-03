@@ -32,7 +32,7 @@
   <!-- Security -->
   <ItemGroup>
     <PackageVersion Include="BCrypt.Net-Next" Version="4.2.0" />
-    <PackageVersion Include="System.IdentityModel.Tokens.Jwt" Version="8.23.0" />
+    <PackageVersion Include="System.IdentityModel.Tokens.Jwt" Version="8.25.0" />
     <!--
       Transitive pin (no project references it directly). JwtBearer brings
       Protocols.OpenIdConnect at the IdentityModel version it was built with;
